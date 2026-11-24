@@ -112,7 +112,7 @@ M.defaults = {
       ['<S-cr>'] =      { 'submit_input_prompt',          mode = { 'n', 'i' }, desc = 'Submit prompt'                                            },
       ['<esc>']  =      { 'close',                                             desc = 'Close Pi windows',       defer_to_completion = true },
       ['<C-c>']  =      { 'cancel',                                            desc = 'Cancel running request' ,      defer_to_completion = true },
-      ['~']      =      { 'mention_file',                 mode = 'i',          desc = 'Mention file in context'                                  },
+      ['<C-f>']  =      { 'mention_file',                 mode = { 'n', 'i' }, desc = 'Mention file in context'                                  },
       ['@']      =      { 'mention',                      mode = 'i',          desc = 'Open mention picker'                                      },
       ['/']      =      { 'slash_commands',               mode = 'i',          desc = 'Open slash commands picker'                               },
       ['#']      =      { 'context_items',                mode = 'i',          desc = 'Open context items picker'                                },
