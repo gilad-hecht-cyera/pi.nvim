@@ -241,6 +241,7 @@
 ---@field highlights? PiHighlightConfig
 ---@field picker PiUIPickerConfig
 ---@field tabs PiUITabsConfig
+---@field terminal_signal boolean # Set the `pi_state` WezTerm user var when Pi is working, idle or needs attention
 
 ---@class PiUITabsConfig
 ---@field fork_target 'ask'|'tab'|'current' # Where fork actions put the fork: ask, always a new tab, or replace the current session

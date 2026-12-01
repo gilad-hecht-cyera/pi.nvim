@@ -90,6 +90,14 @@ Set `keymap_prefix` to move all of these, or `default_global_keymaps = false` to
 Each sidebar tab runs its own Pi process, so background tabs keep working. Open tabs are restored per
 directory. Tab options: `ui.tabs.persist`, `ui.tabs.notify`, and `ui.tabs.fork_target` (`'ask'`, `'tab'`, or `'current'`).
 
+### Terminal signal
+
+With `ui.terminal_signal = true` (the default), pi.nvim sets the `pi_state` user var of its terminal pane through
+`OSC 1337 SetUserVar`, so WezTerm can badge the tab or show a toast while you are elsewhere. The value is base64 JSON
+`{ state, message?, seq }`, where `state` is `working`, `idle`, or `attention`. A tab needs attention when the agent
+calls a `notify_user` tool (its `message` argument is passed through) or opens a dialog. With several tabs, the most
+urgent state wins. The var is unset when Neovim exits.
+
 ### Moving around
 
 - `]]` / `[[` next / previous tab (also `L` / `H` and `]t` / `[t`, in both Pi windows)

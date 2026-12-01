@@ -191,6 +191,7 @@ M.defaults = {
       notify = true,
       persist = true,
     },
+    terminal_signal = true,
     display_model = true,
     display_context_size = true,
     display_cost = true,

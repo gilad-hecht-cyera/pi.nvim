@@ -1,5 +1,6 @@
 local PiProcess = require('pi.pi_process')
 local RpcClient = require('pi.rpc_client')
+local terminal_signal = require('pi.terminal_signal')
 
 ---@class PiTabRuntime
 ---@field id integer
@@ -50,6 +51,7 @@ function M.create(opts)
   }
   runtimes[id] = runtime
   table.insert(order, id)
+  terminal_signal.track(id, process)
   if active_id == nil then
     active_id = id
   end
@@ -119,6 +121,7 @@ end
 
 local function remove(id)
   runtimes[id] = nil
+  terminal_signal.untrack(id)
   for i, value in ipairs(order) do
     if value == id then
       table.remove(order, i)
@@ -165,6 +168,9 @@ end
 
 function M._reset()
   M.stop_all()
+  for id in pairs(runtimes) do
+    terminal_signal.untrack(id)
+  end
   runtimes = {}
   order = {}
   next_id = 0
