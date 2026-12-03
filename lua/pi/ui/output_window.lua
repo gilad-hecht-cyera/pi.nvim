@@ -820,6 +820,7 @@ end
 ---Clear the output buffer and all namespaces.
 function M.clear()
   M.set_lines({})
+  state.ui.set_output_folds(build_fold_state({}))
   -- clear extmarks in all namespaces as I've seen RenderMarkdown leave some
   -- extmarks behind
   M.clear_extmarks(0, -1, true)

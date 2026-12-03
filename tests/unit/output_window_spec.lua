@@ -236,6 +236,21 @@ describe('output_window.setup', function()
     winrestview_stub:revert()
   end)
 
+  it('keeps folds closed when the same content is rendered again after clear', function()
+    output_window.setup({ output_buf = buf, output_win = win })
+    output_window.set_lines({ 'a', 'b', 'c', 'd' })
+    output_window.set_folds({ { from = 1, to = 3 } })
+
+    output_window.clear()
+    output_window.set_lines({ 'a', 'b', 'c', 'd' })
+    output_window.set_folds({ { from = 1, to = 3 } })
+
+    local foldclosed = vim.api.nvim_win_call(win, function()
+      return vim.fn.foldclosed(1)
+    end)
+    assert.equals(1, foldclosed)
+  end)
+
   it('stores fold metadata in a lookup-friendly structure', function()
     output_window.setup({ output_buf = buf, output_win = win })
     output_window.set_folds({ { from = 3, to = 5 }, { from = 1, to = 2 } })
