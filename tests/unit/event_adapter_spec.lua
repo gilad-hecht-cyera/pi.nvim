@@ -362,5 +362,44 @@ describe('event_adapter', function()
       assert.are.equal('pi_msg_new', last.messageID)
       assert.are.equal('new', last.text)
     end)
+
+    it('reuses the fetched part ids when a message finishes after the reset', function()
+      local final = {
+        role = 'assistant',
+        timestamp = 5,
+        content = {
+          { type = 'thinking', thinking = 'plan' },
+          { type = 'text', text = 'answer' },
+          { type = 'toolCall', id = 'call_1', name = 'bash', arguments = { command = 'ls' } },
+        },
+      }
+      event_adapter.handle_event({ type = 'message_start', message = { role = 'assistant', content = {}, timestamp = 5 } })
+      event_adapter.handle_event({
+        type = 'message_update',
+        message = { role = 'assistant', timestamp = 5 },
+        assistantMessageEvent = { type = 'thinking_delta', contentIndex = 0, delta = 'plan' },
+      })
+      event_adapter.reset_live()
+      events = {}
+      event_adapter.handle_event({
+        type = 'message_update',
+        message = { role = 'assistant', timestamp = 5 },
+        assistantMessageEvent = { type = 'text_delta', contentIndex = 1, delta = 'ans' },
+      })
+      event_adapter.handle_event({ type = 'message_end', message = final })
+
+      local live_ids = {}
+      for _, event in ipairs(events) do
+        if event.type == 'message.part.updated' then
+          live_ids[event.properties.part.id] = event.properties.part.type
+        end
+      end
+      local fetched_ids = {}
+      for _, part in ipairs(event_adapter.messages_from_pi({ final }, 'ses_stream')[1].parts) do
+        fetched_ids[part.id] = part.type
+      end
+
+      assert.are.same(fetched_ids, live_ids)
+    end)
   end)
 end)

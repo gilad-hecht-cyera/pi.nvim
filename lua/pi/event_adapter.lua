@@ -39,6 +39,14 @@ local function message_id_from_message(role, message, fallback)
   return fallback or next_id('pi_msg', 'message')
 end
 
+---Part id for a content block, matching the ids `messages_from_pi` assigns, so a live update
+---and a full fetch of the same message land on the same part.
+---@param message_id string
+---@param content_key string 0-based content index
+local function content_part_id(message_id, content_key)
+  return message_id .. '_part_' .. tostring((tonumber(content_key) or 0) + 1)
+end
+
 local function message_info(role, id, message, session_id_override)
   return {
     id = id,
@@ -135,11 +143,11 @@ local function tool_part_key(call_id, fallback)
   return fallback
 end
 
-local function ensure_tool_part(call_id, fallback, tool_name, input)
+local function ensure_tool_part(call_id, fallback, tool_name, input, part_id)
   local key = tool_part_key(call_id, fallback)
   if not key then
     return {
-      id = next_id('pi_prt', 'part'),
+      id = part_id or next_id('pi_prt', 'part'),
       tool = tool_name,
       input = input or {},
       time = {},
@@ -149,7 +157,7 @@ local function ensure_tool_part(call_id, fallback, tool_name, input)
   local cached = live.tool_parts[key]
   if type(cached) ~= 'table' then
     cached = {
-      id = cached or next_id('pi_prt', 'part'),
+      id = cached or part_id or next_id('pi_prt', 'part'),
       tool = tool_name,
       input = input or {},
       time = {},
@@ -405,23 +413,24 @@ function M.handle_event(event)
     local message_id = ensure_live_assistant(event.message)
     local key = tostring(delta.contentIndex or 0)
     if delta.type == 'text_start' then
-      live.text_parts[key] = { id = next_id('pi_prt', 'part'), text = '' }
+      live.text_parts[key] = { id = content_part_id(message_id, key), text = '' }
       update_text_part(message_id, live.text_parts[key].id, '', nil)
     elseif delta.type == 'text_delta' then
-      live.text_parts[key] = live.text_parts[key] or { id = next_id('pi_prt', 'part'), text = '' }
+      live.text_parts[key] = live.text_parts[key] or { id = content_part_id(message_id, key), text = '' }
       live.text_parts[key].text = live.text_parts[key].text .. (delta.delta or '')
       update_text_part(message_id, live.text_parts[key].id, live.text_parts[key].text, nil)
     elseif delta.type == 'thinking_start' then
-      live.thinking_parts[key] = { id = next_id('pi_prt', 'part'), text = '' }
+      live.thinking_parts[key] = { id = content_part_id(message_id, key), text = '' }
       update_reasoning_part(message_id, live.thinking_parts[key].id, '')
     elseif delta.type == 'thinking_delta' then
-      live.thinking_parts[key] = live.thinking_parts[key] or { id = next_id('pi_prt', 'part'), text = '' }
+      live.thinking_parts[key] = live.thinking_parts[key] or { id = content_part_id(message_id, key), text = '' }
       live.thinking_parts[key].text = live.thinking_parts[key].text .. (delta.delta or '')
       update_reasoning_part(message_id, live.thinking_parts[key].id, live.thinking_parts[key].text)
     elseif delta.type == 'toolcall_end' and delta.toolCall then
       local tool = delta.toolCall
       local call_id = tool.id or tool.callID
-      local cached = ensure_tool_part(call_id, 'content:' .. key, tool.name, tool.arguments or {})
+      local cached =
+        ensure_tool_part(call_id, 'content:' .. key, tool.name, tool.arguments or {}, content_part_id(message_id, key))
       update_tool_part(message_id, cached.id, tool.name, cached.input or tool.arguments or {}, {
         callID = call_id,
         time = cached.time,
@@ -444,7 +453,7 @@ function M.handle_event(event)
       if #event.message.content == 0 and (event.message.stopReason == 'error' or event.message.stopReason == 'aborted') then
         update_text_part(
           message_id,
-          next_id('pi_prt', 'part'),
+          content_part_id(message_id, '0'),
           'Pi stopped: ' .. tostring(event.message.errorMessage or event.message.stopReason),
           true
         )
@@ -452,16 +461,17 @@ function M.handle_event(event)
       for content_index, item in ipairs(event.message.content) do
         local key = tostring(content_index - 1)
         if item.type == 'text' then
-          live.text_parts[key] = live.text_parts[key] or { id = next_id('pi_prt', 'part'), text = '' }
+          live.text_parts[key] = live.text_parts[key] or { id = content_part_id(message_id, key), text = '' }
           live.text_parts[key].text = item.text or live.text_parts[key].text or ''
           update_text_part(message_id, live.text_parts[key].id, live.text_parts[key].text, nil)
         elseif item.type == 'thinking' then
-          live.thinking_parts[key] = live.thinking_parts[key] or { id = next_id('pi_prt', 'part'), text = '' }
+          live.thinking_parts[key] = live.thinking_parts[key] or { id = content_part_id(message_id, key), text = '' }
           live.thinking_parts[key].text = item.thinking or live.thinking_parts[key].text or ''
           update_reasoning_part(message_id, live.thinking_parts[key].id, live.thinking_parts[key].text)
         elseif item.type == 'toolCall' then
           local call_id = item.id or item.callID
-          local cached = ensure_tool_part(call_id, 'content:' .. key, item.name, item.arguments or {})
+          local cached =
+            ensure_tool_part(call_id, 'content:' .. key, item.name, item.arguments or {}, content_part_id(message_id, key))
           update_tool_part(message_id, cached.id, item.name, cached.input or item.arguments or {}, {
             callID = call_id,
             time = cached.time,
@@ -473,7 +483,7 @@ function M.handle_event(event)
         end
       end
     elseif type(event.message.content) == 'string' and event.message.content ~= '' then
-      live.text_parts['0'] = live.text_parts['0'] or { id = next_id('pi_prt', 'part'), text = '' }
+      live.text_parts['0'] = live.text_parts['0'] or { id = content_part_id(message_id, '0'), text = '' }
       live.text_parts['0'].text = event.message.content
       update_text_part(message_id, live.text_parts['0'].id, event.message.content, nil)
     elseif event.message.stopReason == 'error' or event.message.stopReason == 'aborted' then

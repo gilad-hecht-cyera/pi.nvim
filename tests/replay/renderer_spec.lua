@@ -349,6 +349,39 @@ describe('renderer unit tests', function()
     assert.are.equal(1, run_count)
   end)
 
+  it('does not duplicate a message whose live events land after a full render of it', function()
+    local renderer = require('pi.ui.renderer')
+    local event_adapter = require('pi.event_adapter')
+
+    helpers.replay_setup()
+    state.session.set_active({ id = 'ses_switch', title = 'Session', time = { created = 1, updated = 1 } })
+    renderer.setup_subscriptions(true)
+
+    local final = {
+      role = 'assistant',
+      timestamp = 7,
+      stopReason = 'stop',
+      content = {
+        { type = 'thinking', thinking = 'THINKING-ONCE' },
+        { type = 'text', text = 'ANSWER-ONCE' },
+      },
+    }
+    event_adapter.reset_live()
+    event_adapter.handle_event({
+      type = 'message_update',
+      message = { role = 'assistant', timestamp = 7 },
+      assistantMessageEvent = { type = 'text_delta', contentIndex = 1, delta = 'ANSWER' },
+    })
+    event_adapter.handle_event({ type = 'message_end', message = final })
+
+    renderer._render_full_session_data(event_adapter.messages_from_pi({ final }, 'ses_switch'))
+    state.event_manager.throttling_emitter:_drain()
+
+    local lines = table.concat(vim.api.nvim_buf_get_lines(state.windows.output_buf, 0, -1, false), '\n')
+    assert.are.equal(1, select(2, lines:gsub('THINKING%-ONCE', '')))
+    assert.are.equal(1, select(2, lines:gsub('ANSWER%-ONCE', '')))
+  end)
+
   it('supports output target navigation from a replayed assistant file reference', function()
     local renderer = require('pi.ui.renderer')
     local navigation = require('pi.ui.navigation')
